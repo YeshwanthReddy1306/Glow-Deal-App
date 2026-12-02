@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Alert, Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { Stack, useLocalSearchParams } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import {
-  getProduct, getVariantPrices, myWishlist, setAlert, setWishlist, timeAgo, variantLabel,
+  buyUrl, getProduct, getVariantPrices, myWishlist, setAlert, setWishlist, timeAgo, variantLabel,
   type Product, type StorePrice,
 } from "@/lib/api";
 import { enablePushAlerts } from "@/lib/device";
@@ -35,22 +35,23 @@ export default function ProductScreen() {
       .catch(() => setError("Couldn't load this product."));
   }, [id]);
 
-  const loadVariant = useCallback(async (vid: string) => {
-    setPrices(null);
-    try {
-      const [rows, wish] = await Promise.all([getVariantPrices(vid), myWishlist()]);
-      setPrices(rows);
-      const w = wish.find((x) => x.variant_id === vid);
-      setSaved(!!w);
-      setTarget(w?.target_price ?? null);
-    } catch {
-      setPrices([]);
-    }
-  }, []);
-
+  // Prices + wishlist state for the selected size/shade. State is only set in the async callbacks.
   useEffect(() => {
-    if (variantId) loadVariant(variantId);
-  }, [variantId, loadVariant]);
+    if (!variantId) return;
+    let live = true;
+    Promise.all([getVariantPrices(variantId), myWishlist()])
+      .then(([rows, wish]) => {
+        if (!live) return;
+        setPrices(rows);
+        const w = wish.find((x) => x.variant_id === variantId);
+        setSaved(!!w);
+        setTarget(w?.target_price ?? null);
+      })
+      .catch(() => live && setPrices([]));
+    return () => {
+      live = false;
+    };
+  }, [variantId]);
 
   const current = product?.variants.find((v) => v.id === variantId);
   const best = useMemo(() => prices?.find((p) => p.price != null && p.in_stock), [prices]);
@@ -103,7 +104,7 @@ export default function ProductScreen() {
                 return hasShades && v.shade_hex ? (
                   <Pressable
                     key={v.id}
-                    onPress={() => setVariantId(v.id)}
+                    onPress={() => { if (v.id !== variantId) { setPrices(null); setVariantId(v.id); } }}
                     accessibilityRole="button"
                     accessibilityLabel={`Shade ${v.shade_name}`}
                     accessibilityState={{ selected: on }}
@@ -114,7 +115,7 @@ export default function ProductScreen() {
                 ) : (
                   <Pressable
                     key={v.id}
-                    onPress={() => setVariantId(v.id)}
+                    onPress={() => { if (v.id !== variantId) { setPrices(null); setVariantId(v.id); } }}
                     accessibilityRole="button"
                     accessibilityState={{ selected: on }}
                     style={{ paddingVertical: 10, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: on ? colors.accent : colors.border, backgroundColor: colors.card }}
@@ -169,7 +170,7 @@ export default function ProductScreen() {
                       </Text>
                     </View>
                     <Text style={{ fontSize: 17, fontWeight: "700", color: colors.text }}>{has ? `₹${Math.round(p.price!)}` : "—"}</Text>
-                    <Button small label="Buy" variant={isBest ? "solid" : "outline"} onPress={() => WebBrowser.openBrowserAsync(p.url)} />
+                    <Button small label="Buy" variant={isBest ? "solid" : "outline"} onPress={() => WebBrowser.openBrowserAsync(buyUrl(p))} />
                   </Card>
                 );
               })}
@@ -184,6 +185,7 @@ export default function ProductScreen() {
       </ScrollView>
 
       <AlertSheet
+        key={alertOpen ? "open" : "closed"}
         open={alertOpen}
         suggested={best?.price ? Math.floor(best.price * 0.9) : current.mrp ? Math.floor(current.mrp * 0.8) : null}
         existing={target}
@@ -208,10 +210,8 @@ function AlertSheet({ open, suggested, existing, onClose, onSave }: {
   open: boolean; suggested: number | null; existing: number | null;
   onClose: () => void; onSave: (v: number | null) => Promise<void>;
 }) {
-  const [text, setText] = useState("");
-  useEffect(() => {
-    if (open) setText(String(existing ?? suggested ?? ""));
-  }, [open, existing, suggested]);
+  // Remounted each time it opens (see key above), so the initial value is always fresh.
+  const [text, setText] = useState(String(existing ?? suggested ?? ""));
   const value = Number(text.replace(/[^0-9]/g, ""));
 
   return (

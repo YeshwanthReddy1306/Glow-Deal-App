@@ -60,6 +60,21 @@ npx eas-cli@latest build --profile development --platform android
 The Flipkart adapter (`supabase/functions/refresh-prices/flipkart.ts`) is written from Flipkart's public API docs
 and hasn't been run against a live token yet. Check the first results in the `offers` table.
 
+## Affiliate links (earn on every Buy tap)
+
+Each store can have an affiliate link template. The app's Buy button wraps the product link in it.
+`{url}` is replaced with the URL-encoded product link, `{raw_url}` with the link as-is.
+
+```sql
+-- example shape only; copy the exact deep-link format from your network's dashboard
+update stores set affiliate_template = 'https://example-network.com/redirect?pub=YOUR_ID&url={url}' where id = 'nykaa';
+```
+No app update is needed; new links take effect on the next app launch. Leave it `null` to use the plain store link.
+
+Nykaa price data: Nykaa has no public price API. INRDeals says its "Super Affiliates" get access to a
+Nykaa Beauty API, so that's the one lead worth asking about. Cuelinks and Nykaa's own NAP give
+links and commission, not prices.
+
 ## Add products
 
 Add a row to `products`, one row per size/shade to `variants`, and one row per store to `listings`
@@ -70,7 +85,7 @@ redirect a shade link to a different shade.
 
 ```bash
 cd supabase/functions/refresh-prices && deno test parse_test.ts   # parser tests
-cd app && npx tsc --noEmit                                         # app type-check
+cd app && npx tsc --noEmit && npm run lint                         # app type-check + lint
 cd app && npx expo export --platform android                       # Android bundle builds
 ```
 

@@ -51,11 +51,18 @@ export type StorePrice = {
   store_name: string;
   source_type: string;
   url: string;
+  affiliate_template: string | null;
   price: number | null;
   in_stock: boolean | null;
   checked_at: string | null;
   sort_order: number;
 };
+
+/** The link the Buy button opens: the store's affiliate link when one is configured, else the plain product link. */
+export function buyUrl(p: Pick<StorePrice, "url" | "affiliate_template">): string {
+  if (!p.affiliate_template) return p.url;
+  return p.affiliate_template.replace("{url}", encodeURIComponent(p.url)).replace("{raw_url}", p.url);
+}
 
 export type WishItem = {
   variant_id: string;
@@ -104,7 +111,7 @@ export async function getProduct(id: string): Promise<Product> {
 export async function getVariantPrices(variantId: string): Promise<StorePrice[]> {
   const { data, error } = await supabase
     .from("variant_prices")
-    .select("listing_id, store_id, store_name, source_type, url, price, in_stock, checked_at, sort_order")
+    .select("listing_id, store_id, store_name, source_type, url, affiliate_template, price, in_stock, checked_at, sort_order")
     .eq("variant_id", variantId);
   if (error) throw error;
   const rows = (data ?? []).map((r) => ({ ...r, price: num(r.price) })) as StorePrice[];

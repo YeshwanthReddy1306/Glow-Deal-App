@@ -32,7 +32,7 @@ export default function Wishlist() {
         ListHeaderComponent={
           <View style={{ gap: 4, marginBottom: 6 }}>
             <Text style={{ fontSize: 26, fontWeight: "600", color: colors.text }}>Wishlist</Text>
-            <Text style={{ fontSize: 14, color: colors.muted }}>We'll tell you when these get cheaper.</Text>
+            <Text style={{ fontSize: 14, color: colors.muted }}>{"We'll tell you when these get cheaper."}</Text>
           </View>
         }
         ListEmptyComponent={

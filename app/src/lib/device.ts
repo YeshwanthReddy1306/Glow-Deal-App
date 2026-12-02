@@ -42,6 +42,7 @@ export async function enablePushAlerts(): Promise<boolean> {
   if (Platform.OS === "android") {
     await Notifications.setNotificationChannelAsync("price-alerts", {
       name: "Price alerts",
+      // eslint-disable-next-line import/namespace -- re-exported enum the import plugin can't see
       importance: Notifications.AndroidImportance.DEFAULT,
     });
   }
